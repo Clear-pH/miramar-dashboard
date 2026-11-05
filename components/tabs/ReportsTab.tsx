@@ -2,7 +2,7 @@
 
 import { ExternalLink, Archive } from 'lucide-react';
 
-const LATEST_REPORT_URL = 'https://mira-mar-report.vercel.app/reports/2026-09-13/';
+const LATEST_REPORT_URL = 'https://mira-mar-report.vercel.app/reports/2026-11-03/';
 const REPORT_ARCHIVE_URL = 'https://mira-mar-report.vercel.app/';
 
 type CardProps = {
@@ -109,9 +109,9 @@ export default function ReportsTab() {
         <SectionHeader kicker="Marketing Performance" label="Period reports" />
         <div className="grid gap-4 sm:grid-cols-2">
           <ReportCard
-            kicker="Latest · Sep 13, 2026"
+            kicker="Latest · Nov 3, 2026 · Oct 5 – Nov 3"
             title="Marketing Performance Report"
-            description="The current period's full editorial report — KPIs, channel deep dives, and recommendations."
+            description="Last 30 days vs the prior 30: KPIs, channel deep dives, new-creative results, performance over time, gallery visits and contracts, and recommendations."
             icon={<ExternalLink className="w-5 h-5" />}
             cta="Open report"
             href={LATEST_REPORT_URL}
