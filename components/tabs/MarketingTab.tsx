@@ -28,6 +28,7 @@ export default function MarketingTab({ dateRange, refreshTrigger, onDataStatus }
     excludedSources,
     excludeAgents,
     excludeNoSource,
+    excludeWealthEngine,
     setAvailableSources,
   } = useFilters();
 
@@ -39,10 +40,10 @@ export default function MarketingTab({ dateRange, refreshTrigger, onDataStatus }
     return buildDashboardView(
       payload,
       { start: dateRange.start, end: dateRange.end },
-      { excludedSources, excludeAgents, excludeNoSource },
+      { excludedSources, excludeAgents, excludeNoSource, excludeWealthEngine },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payload, dateRange.start.getTime(), dateRange.end.getTime(), excludedSources.join('|'), excludeAgents, excludeNoSource]);
+  }, [payload, dateRange.start.getTime(), dateRange.end.getTime(), excludedSources.join('|'), excludeAgents, excludeNoSource, excludeWealthEngine]);
 
   // Report data status to parent
   useEffect(() => {
@@ -108,10 +109,10 @@ export default function MarketingTab({ dateRange, refreshTrigger, onDataStatus }
               <p className="text-sm text-gray-500 dark:text-gray-400">Leads by UTM source</p>
             </div>
           </div>
-          {marketingData.activeFilters?.filteredOutCount && marketingData.activeFilters.filteredOutCount > 0 && (
+          {(marketingData.activeFilters?.filteredOutCount ?? 0) > 0 && (
             <div className="flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded">
               <Filter className="w-3 h-3" />
-              <span>{marketingData.activeFilters.filteredOutCount} contacts filtered</span>
+              <span>{marketingData.activeFilters!.filteredOutCount} contacts filtered</span>
             </div>
           )}
         </div>

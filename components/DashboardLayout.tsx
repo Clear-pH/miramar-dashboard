@@ -41,8 +41,25 @@ export default function DashboardLayout({
   isCached,
   isRefreshing,
 }: DashboardLayoutProps) {
-  const { isFilterPanelOpen, setFilterPanelOpen, getActiveFilterCount } = useFilters();
+  const {
+    isFilterPanelOpen,
+    setFilterPanelOpen,
+    getActiveFilterCount,
+    excludeWealthEngine,
+    excludeAgents,
+    excludeNoSource,
+    excludedSources,
+  } = useFilters();
   const activeFilterCount = getActiveFilterCount();
+  const activeFilterSummary: string[] = [];
+  if (excludeWealthEngine) activeFilterSummary.push('Wealth Engine Import excluded');
+  if (excludeAgents) activeFilterSummary.push('Agents excluded');
+  if (excludeNoSource) activeFilterSummary.push('No Source excluded');
+  if (excludedSources.length > 0) {
+    activeFilterSummary.push(
+      `${excludedSources.length} source${excludedSources.length !== 1 ? 's' : ''} excluded`,
+    );
+  }
 
   const tabs: { id: TabId; label: string }[] = [
     { id: 'overview', label: 'Overview' },
@@ -145,13 +162,15 @@ export default function DashboardLayout({
 
       {/* Active Filters Banner */}
       {activeFilterCount > 0 && (
-        <div className="mb-4 px-4 py-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm text-blue-700 dark:text-blue-300">
-            <Filter className="w-4 h-4" />
+        <div className="mb-4 px-4 py-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2 text-sm text-blue-700 dark:text-blue-300 flex-wrap">
+            <Filter className="w-4 h-4 shrink-0" />
             <span className="font-medium">
               {activeFilterCount} filter{activeFilterCount !== 1 ? 's' : ''} active
             </span>
-            <span className="text-blue-500 dark:text-blue-400">- Some data may be hidden</span>
+            <span className="text-blue-600 dark:text-blue-400">
+              · {activeFilterSummary.join(', ')}
+            </span>
           </div>
           <button
             onClick={() => setFilterPanelOpen(true)}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { X, Filter, Check, ChevronDown, Save, Trash2, RotateCcw, Search, Users, Ban } from 'lucide-react';
+import { X, Filter, Check, ChevronDown, Save, Trash2, RotateCcw, Search, Users, Ban, Database } from 'lucide-react';
 import { useFilters } from '@/lib/filter-context';
 
 interface FilterPanelProps {
@@ -14,6 +14,7 @@ export default function FilterPanel({ isOpen, onClose }: FilterPanelProps) {
     excludedSources,
     excludeAgents,
     excludeNoSource,
+    excludeWealthEngine,
     availableSources,
     presets,
     activePresetId,
@@ -22,6 +23,7 @@ export default function FilterPanel({ isOpen, onClose }: FilterPanelProps) {
     clearAllSourceExclusions,
     setExcludeAgents,
     setExcludeNoSource,
+    setExcludeWealthEngine,
     savePreset,
     loadPreset,
     deletePreset,
@@ -156,6 +158,25 @@ export default function FilterPanel({ isOpen, onClose }: FilterPanelProps) {
               Contact Filters
             </h3>
             <div className="space-y-2">
+              <label className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                <div className="flex items-center gap-3">
+                  <Database className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                  <div>
+                    <span className="text-sm text-gray-700 dark:text-gray-300 block">
+                      Exclude &quot;Wealth Engine Import&quot; contacts
+                    </span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                      On by default · bulk list import rating
+                    </span>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={excludeWealthEngine}
+                  onChange={(e) => setExcludeWealthEngine(e.target.checked)}
+                  className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+              </label>
               <label className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
                 <div className="flex items-center gap-3">
                   <Users className="w-4 h-4 text-gray-500" />

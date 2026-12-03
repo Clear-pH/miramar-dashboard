@@ -8,6 +8,7 @@ export interface FilterPreset {
   excludedSources: string[];
   excludeAgents: boolean;
   excludeNoSource: boolean;
+  excludeWealthEngine?: boolean;
   createdAt: number;
 }
 
@@ -16,6 +17,7 @@ export interface FilterState {
   excludedSources: string[];
   excludeAgents: boolean;
   excludeNoSource: boolean;
+  excludeWealthEngine: boolean;
 
   // Available sources (populated from API)
   availableSources: string[];
@@ -35,9 +37,10 @@ export interface FilterContextType extends FilterState {
   clearAllSourceExclusions: () => void;
   excludeAllSources: () => void;
 
-  // Agent filtering
+  // Contact filtering
   setExcludeAgents: (exclude: boolean) => void;
   setExcludeNoSource: (exclude: boolean) => void;
+  setExcludeWealthEngine: (exclude: boolean) => void;
 
   // Available sources (from API)
   setAvailableSources: (sources: string[]) => void;
@@ -64,6 +67,7 @@ const defaultState: FilterState = {
   excludedSources: [],
   excludeAgents: false,
   excludeNoSource: false,
+  excludeWealthEngine: true,
   availableSources: [],
   presets: [],
   activePresetId: null,
@@ -87,6 +91,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
           excludedSources: parsed.excludedSources || [],
           excludeAgents: parsed.excludeAgents || false,
           excludeNoSource: parsed.excludeNoSource || false,
+          excludeWealthEngine: parsed.excludeWealthEngine ?? true,
           presets: parsed.presets || [],
           activePresetId: parsed.activePresetId || null,
         }));
@@ -106,6 +111,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
         excludedSources: state.excludedSources,
         excludeAgents: state.excludeAgents,
         excludeNoSource: state.excludeNoSource,
+        excludeWealthEngine: state.excludeWealthEngine,
         presets: state.presets,
         activePresetId: state.activePresetId,
       };
@@ -113,7 +119,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       console.error('Failed to save filter state to localStorage:', e);
     }
-  }, [state.excludedSources, state.excludeAgents, state.excludeNoSource, state.presets, state.activePresetId, isHydrated]);
+  }, [state.excludedSources, state.excludeAgents, state.excludeNoSource, state.excludeWealthEngine, state.presets, state.activePresetId, isHydrated]);
 
   // Source filtering actions
   const toggleSourceExclusion = useCallback((source: string) => {
@@ -143,6 +149,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
       excludedSources: [],
       excludeAgents: false,
       excludeNoSource: false,
+      excludeWealthEngine: false,
       activePresetId: null,
     }));
   }, []);
@@ -172,6 +179,14 @@ export function FilterProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const setExcludeWealthEngine = useCallback((exclude: boolean) => {
+    setState(prev => ({
+      ...prev,
+      excludeWealthEngine: exclude,
+      activePresetId: null,
+    }));
+  }, []);
+
   // Available sources
   const setAvailableSources = useCallback((sources: string[]) => {
     setState(prev => ({
@@ -188,6 +203,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
       excludedSources: state.excludedSources,
       excludeAgents: state.excludeAgents,
       excludeNoSource: state.excludeNoSource,
+      excludeWealthEngine: state.excludeWealthEngine,
       createdAt: Date.now(),
     };
 
@@ -196,7 +212,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
       presets: [...prev.presets, newPreset],
       activePresetId: newPreset.id,
     }));
-  }, [state.excludedSources, state.excludeAgents, state.excludeNoSource]);
+  }, [state.excludedSources, state.excludeAgents, state.excludeNoSource, state.excludeWealthEngine]);
 
   const loadPreset = useCallback((presetId: string) => {
     setState(prev => {
@@ -208,6 +224,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
         excludedSources: preset.excludedSources,
         excludeAgents: preset.excludeAgents,
         excludeNoSource: preset.excludeNoSource,
+        excludeWealthEngine: preset.excludeWealthEngine ?? true,
         activePresetId: presetId,
       };
     });
@@ -248,8 +265,9 @@ export function FilterProvider({ children }: { children: ReactNode }) {
     let count = state.excludedSources.length;
     if (state.excludeAgents) count++;
     if (state.excludeNoSource) count++;
+    if (state.excludeWealthEngine) count++;
     return count;
-  }, [state.excludedSources.length, state.excludeAgents, state.excludeNoSource]);
+  }, [state.excludedSources.length, state.excludeAgents, state.excludeNoSource, state.excludeWealthEngine]);
 
   const isSourceExcluded = useCallback((source: string) => {
     return state.excludedSources.includes(source);
@@ -267,9 +285,12 @@ export function FilterProvider({ children }: { children: ReactNode }) {
     if (state.excludeNoSource) {
       params.set('excludeNoSource', 'true');
     }
+    if (state.excludeWealthEngine) {
+      params.set('excludeWealthEngine', 'true');
+    }
 
     return params;
-  }, [state.excludedSources, state.excludeAgents, state.excludeNoSource]);
+  }, [state.excludedSources, state.excludeAgents, state.excludeNoSource, state.excludeWealthEngine]);
 
   const value: FilterContextType = {
     ...state,
@@ -279,6 +300,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
     excludeAllSources,
     setExcludeAgents,
     setExcludeNoSource,
+    setExcludeWealthEngine,
     setAvailableSources,
     savePreset,
     loadPreset,

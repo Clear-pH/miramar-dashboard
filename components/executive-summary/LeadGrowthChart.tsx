@@ -32,9 +32,14 @@ const SOURCE_COLORS = [
 interface Props {
   data: ExecSummaryPayload;
   range: ExecDateRange;
+  excludeWealthEngine?: boolean;
 }
 
-export default function LeadGrowthChart({ data, range }: Props) {
+export default function LeadGrowthChart({
+  data,
+  range,
+  excludeWealthEngine = true,
+}: Props) {
   const [view, setView] = useState<ViewMode>('combined');
   const [selectedSource, setSelectedSource] = useState<string>('');
 
@@ -46,7 +51,10 @@ export default function LeadGrowthChart({ data, range }: Props) {
     [data.sources],
   );
 
-  const buckets = useMemo(() => leadGrowthBuckets(data, range), [data, range]);
+  const buckets = useMemo(
+    () => leadGrowthBuckets(data, range, { excludeWealthEngine }),
+    [data, range, excludeWealthEngine],
+  );
 
   // Build chart data depending on view
   const chartData = useMemo(() => {

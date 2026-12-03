@@ -30,6 +30,14 @@ export function isAgentContact(
   return c.agent === true || c.rating === 'Agent';
 }
 
+export const WEALTH_ENGINE_RATING = 'Wealth Engine Import';
+
+export function isWealthEngineImport(
+  c: Pick<ExecSummaryContact, 'rating'>,
+): boolean {
+  return (c.rating || '').trim().toLowerCase() === WEALTH_ENGINE_RATING.toLowerCase();
+}
+
 export interface ExecSummaryReservation {
   id: number;
   reservedAt: string | null;
@@ -164,15 +172,21 @@ function formatBucketLabel(key: string, bucket: 'day' | 'week' | 'month'): strin
 export function summarize(
   payload: ExecSummaryPayload,
   range: ExecDateRange,
-  options: { excludeAgents?: boolean } = {},
+  options: { excludeAgents?: boolean; excludeWealthEngine?: boolean } = {},
 ) {
   // Agents are not buyer leads. Excluding them by default keeps the headline
   // lead count, conversion rate, and active pipeline from being skewed by
   // bulk agent imports (e.g. the 2026-07-03 realtor list that landed with no
-  // registration source). Callers can pass { excludeAgents: false } to opt in.
+  // registration source). Wealth Engine bulk list imports are also excluded
+  // by default so they don't inflate lead counts or crush conversion rate.
+  // Callers can pass { excludeAgents: false } / { excludeWealthEngine: false } to opt in.
   const excludeAgents = options.excludeAgents ?? true;
+  const excludeWealthEngine = options.excludeWealthEngine ?? true;
   const contacts = payload.contacts.filter(
-    (c) => inRange(c.createdAt, range) && !(excludeAgents && isAgentContact(c)),
+    (c) =>
+      inRange(c.createdAt, range) &&
+      !(excludeAgents && isAgentContact(c)) &&
+      !(excludeWealthEngine && isWealthEngineImport(c)),
   );
   const reservations = payload.reservations.filter((r) =>
     inRange(r.reservedAt || r.createdAt, range),
@@ -215,7 +229,7 @@ export function summarize(
 export function leadGrowthBuckets(
   payload: ExecSummaryPayload,
   range: ExecDateRange,
-  options: { excludeAgents?: boolean } = {},
+  options: { excludeAgents?: boolean; excludeWealthEngine?: boolean } = {},
 ): {
   buckets: { key: string; label: string; date: number }[];
   combined: Record<string, number>;
@@ -224,6 +238,7 @@ export function leadGrowthBuckets(
   nonWebsiteCombined: Record<string, number>;
 } {
   const excludeAgents = options.excludeAgents ?? true;
+  const excludeWealthEngine = options.excludeWealthEngine ?? true;
   const bucket = pickBucketSize(range);
   const seenKeys = new Set<string>();
   const combined: Record<string, number> = {};
@@ -234,6 +249,7 @@ export function leadGrowthBuckets(
   payload.contacts.forEach((c) => {
     if (!inRange(c.createdAt, range)) return;
     if (excludeAgents && isAgentContact(c)) return;
+    if (excludeWealthEngine && isWealthEngineImport(c)) return;
     const d = new Date(c.createdAt);
     const key = bucketKey(d, bucket);
     seenKeys.add(key);
@@ -275,15 +291,18 @@ export function leadGrowthBuckets(
 export function leadSourcesInRange(
   payload: ExecSummaryPayload,
   range: ExecDateRange,
-  options: { excludeAgents?: boolean } = {},
+  options: { excludeAgents?: boolean; excludeWealthEngine?: boolean } = {},
 ): { name: string; leads: number; isWebsite: boolean }[] {
-  // Exclude agents by default — a sourceless agent import would otherwise show
-  // up here as a giant "No Source" bar and drown out real lead attribution.
+  // Exclude agents and Wealth Engine bulk imports by default — sourceless
+  // imports would otherwise show up as a giant "No Source" bar and drown out
+  // real lead attribution.
   const excludeAgents = options.excludeAgents ?? true;
+  const excludeWealthEngine = options.excludeWealthEngine ?? true;
   const counts = new Map<string, { leads: number; isWebsite: boolean }>();
   payload.contacts.forEach((c) => {
     if (!inRange(c.createdAt, range)) return;
     if (excludeAgents && isAgentContact(c)) return;
+    if (excludeWealthEngine && isWealthEngineImport(c)) return;
     const entry = counts.get(c.sourceName) || { leads: 0, isWebsite: c.isWebsiteSource };
     entry.leads++;
     counts.set(c.sourceName, entry);
@@ -296,17 +315,19 @@ export function leadSourcesInRange(
 export function geographyInRange(
   payload: ExecSummaryPayload,
   range: ExecDateRange,
-  options: { excludeAgents?: boolean } = {},
+  options: { excludeAgents?: boolean; excludeWealthEngine?: boolean } = {},
 ): {
   topCities: { name: string; leads: number }[];
   topStates: { name: string; leads: number }[];
 } {
   const excludeAgents = options.excludeAgents ?? true;
+  const excludeWealthEngine = options.excludeWealthEngine ?? true;
   const cities = new Map<string, number>();
   const states = new Map<string, number>();
   payload.contacts.forEach((c) => {
     if (!inRange(c.createdAt, range)) return;
     if (excludeAgents && isAgentContact(c)) return;
+    if (excludeWealthEngine && isWealthEngineImport(c)) return;
     if (c.city && c.state) {
       const cKey = `${c.city}, ${c.state}`;
       cities.set(cKey, (cities.get(cKey) || 0) + 1);
@@ -333,13 +354,14 @@ export function geographyInRange(
 export function marketingInRange(
   payload: ExecSummaryPayload,
   range: ExecDateRange,
-  options: { excludeAgents?: boolean } = {},
+  options: { excludeAgents?: boolean; excludeWealthEngine?: boolean } = {},
 ): {
   utmSources: { name: string; leads: number }[];
   utmMediums: { name: string; leads: number }[];
   topCampaigns: { campaign: string; source: string; medium: string; leads: number }[];
 } {
   const excludeAgents = options.excludeAgents ?? true;
+  const excludeWealthEngine = options.excludeWealthEngine ?? true;
   const utmSources = new Map<string, number>();
   const utmMediums = new Map<string, number>();
   const campaigns = new Map<string, { campaign: string; source: string; medium: string; leads: number }>();
@@ -347,6 +369,7 @@ export function marketingInRange(
   payload.contacts.forEach((c) => {
     if (!inRange(c.createdAt, range)) return;
     if (excludeAgents && isAgentContact(c)) return;
+    if (excludeWealthEngine && isWealthEngineImport(c)) return;
     utmSources.set(c.utmSource, (utmSources.get(c.utmSource) || 0) + 1);
     utmMediums.set(c.utmMedium, (utmMediums.get(c.utmMedium) || 0) + 1);
     const key = `${c.utmCampaign}|${c.utmSource}|${c.utmMedium}`;
@@ -468,14 +491,16 @@ function finalizeQuality(buckets: Map<string, QualityBucket>, minN: number): Qua
 export function qualityBySource(
   payload: ExecSummaryPayload,
   range: ExecDateRange,
-  options: { minN?: number } = {},
+  options: { minN?: number; excludeWealthEngine?: boolean } = {},
 ): { buckets: QualityBucket[]; excluded: number } {
   const minN = options.minN ?? 10;
+  const excludeWealthEngine = options.excludeWealthEngine ?? true;
   const map = new Map<string, QualityBucket>();
   let excluded = 0;
   payload.contacts.forEach((c) => {
     if (!inRange(c.createdAt, range)) return;
     if (isAgentContact(c)) return; // agents pollute quality math
+    if (excludeWealthEngine && isWealthEngineImport(c)) return;
     const key = c.sourceName || 'No Source';
     let b = map.get(key);
     if (!b) {
@@ -496,9 +521,10 @@ export function qualityBySource(
 export function qualityByCampaign(
   payload: ExecSummaryPayload,
   range: ExecDateRange,
-  options: { minN?: number } = {},
+  options: { minN?: number; excludeWealthEngine?: boolean } = {},
 ): { buckets: (QualityBucket & { source: string; campaign: string })[]; excluded: number } {
   const minN = options.minN ?? 5;
+  const excludeWealthEngine = options.excludeWealthEngine ?? true;
   const map = new Map<
     string,
     QualityBucket & { source: string; campaign: string }
@@ -507,6 +533,7 @@ export function qualityByCampaign(
   payload.contacts.forEach((c) => {
     if (!inRange(c.createdAt, range)) return;
     if (isAgentContact(c)) return;
+    if (excludeWealthEngine && isWealthEngineImport(c)) return;
     // Skip rows with no real campaign attribution — they swamp the chart.
     if (
       (c.utmSource === 'Direct' || !c.utmSource) &&
@@ -556,13 +583,15 @@ export interface CohortRow {
 
 export function cohortQuality(
   payload: ExecSummaryPayload,
-  options: { excludeAgents?: boolean } = {},
+  options: { excludeAgents?: boolean; excludeWealthEngine?: boolean } = {},
 ): { rows: CohortRow[]; ratingsSeen: string[] } {
   const excludeAgents = options.excludeAgents ?? true;
+  const excludeWealthEngine = options.excludeWealthEngine ?? true;
   const map = new Map<string, CohortRow>();
   const ratingsSeen = new Set<string>();
   payload.contacts.forEach((c) => {
     if (excludeAgents && isAgentContact(c)) return;
+    if (excludeWealthEngine && isWealthEngineImport(c)) return;
     if (!c.createdAt) return;
     const d = new Date(c.createdAt);
     const monthKey = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
@@ -593,12 +622,14 @@ export function cohortQuality(
 
 export function currentRatingDistribution(
   payload: ExecSummaryPayload,
-  options: { excludeAgents?: boolean } = {},
+  options: { excludeAgents?: boolean; excludeWealthEngine?: boolean } = {},
 ): { rating: string; count: number }[] {
   const excludeAgents = options.excludeAgents ?? true;
+  const excludeWealthEngine = options.excludeWealthEngine ?? true;
   const counts = new Map<string, number>();
   payload.contacts.forEach((c) => {
     if (excludeAgents && isAgentContact(c)) return;
+    if (excludeWealthEngine && isWealthEngineImport(c)) return;
     counts.set(c.rating, (counts.get(c.rating) || 0) + 1);
   });
   return Array.from(counts.entries())

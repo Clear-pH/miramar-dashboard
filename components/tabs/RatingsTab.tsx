@@ -59,6 +59,7 @@ export default function RatingsTab({ dateRange, refreshTrigger, onDataStatus }: 
     excludedSources,
     excludeAgents,
     excludeNoSource,
+    excludeWealthEngine,
     setAvailableSources,
   } = useFilters();
 
@@ -70,10 +71,10 @@ export default function RatingsTab({ dateRange, refreshTrigger, onDataStatus }: 
     return buildDashboardView(
       payload,
       { start: dateRange.start, end: dateRange.end },
-      { excludedSources, excludeAgents, excludeNoSource },
+      { excludedSources, excludeAgents, excludeNoSource, excludeWealthEngine },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payload, dateRange.start.getTime(), dateRange.end.getTime(), excludedSources.join('|'), excludeAgents, excludeNoSource]);
+  }, [payload, dateRange.start.getTime(), dateRange.end.getTime(), excludedSources.join('|'), excludeAgents, excludeNoSource, excludeWealthEngine]);
 
   // Report data status to parent
   useEffect(() => {

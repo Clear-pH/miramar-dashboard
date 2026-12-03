@@ -8,6 +8,7 @@ import {
   ExecDateRange,
   inRange,
   isAgentContact,
+  isWealthEngineImport,
 } from '@/lib/executive-summary';
 
 // ---------- area-code → city/region map (mirrors the dashboard route) ----------
@@ -36,6 +37,7 @@ const RATING_COLORS: Record<string, string> = {
   Lead: '#9EC5AB', 'Non Responsive': '#B0A8B9', 'Do Not Disturb': '#6B4F4F',
   'Past Reservation Holder / Past Contract Holder': '#7FA7C9',
   'Project Update Attendee': '#F2C57C', 'Groundbreaking Invitee': '#C9A227',
+  'Wealth Engine Import': '#12d8b3',
   Unrated: '#999999',
 };
 
@@ -45,6 +47,7 @@ export interface DashboardFilters {
   excludedSources: string[];
   excludeAgents: boolean;
   excludeNoSource: boolean;
+  excludeWealthEngine: boolean;
 }
 
 // Apply user filters (Filter Panel) to a contact list.
@@ -53,6 +56,7 @@ function applyFilters(contacts: ExecSummaryContact[], filters: DashboardFilters)
   return contacts.filter((c) => {
     if (filters.excludeAgents && isAgentContact(c)) return false;
     if (filters.excludeNoSource && c.sourceName === 'No Source') return false;
+    if (filters.excludeWealthEngine && isWealthEngineImport(c)) return false;
     if (excluded.size > 0 && excluded.has(c.sourceName)) return false;
     // Always-on: exclude Agent Import
     if (c.sourceName.toLowerCase().includes('agent import')) return false;
@@ -83,6 +87,7 @@ export interface DashboardView {
     excludedSources: string[];
     excludeAgents: boolean;
     excludeNoSource: boolean;
+    excludeWealthEngine: boolean;
     filteredOutCount: number;
   };
 }
@@ -267,7 +272,7 @@ export function buildDashboardView(
     .map(([rating, count]) => ({
       rating,
       count,
-      color: RATING_COLORS[rating] || '#999999',
+      color: payload.meta.ratingPalette?.[rating] || RATING_COLORS[rating] || '#999999',
       percentage: Math.round((count / total) * 1000) / 10,
     }))
     .sort((a, b) => b.count - a.count);
@@ -314,6 +319,7 @@ export function buildDashboardView(
       excludedSources: filters.excludedSources,
       excludeAgents: filters.excludeAgents,
       excludeNoSource: filters.excludeNoSource,
+      excludeWealthEngine: filters.excludeWealthEngine,
       filteredOutCount: dateFilteredLeads.length - currentTotal,
     },
   };

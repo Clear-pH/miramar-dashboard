@@ -40,6 +40,7 @@ interface DashboardData {
     excludedSources: string[];
     excludeAgents: boolean;
     excludeNoSource: boolean;
+    excludeWealthEngine: boolean;
     filteredOutCount: number;
   };
 }
@@ -57,6 +58,7 @@ export default function OverviewTab({ dateRange, refreshTrigger, onDataStatus }:
     excludedSources,
     excludeAgents,
     excludeNoSource,
+    excludeWealthEngine,
     setAvailableSources,
   } = useFilters();
 
@@ -68,10 +70,10 @@ export default function OverviewTab({ dateRange, refreshTrigger, onDataStatus }:
     return buildDashboardView(
       payload,
       { start: dateRange.start, end: dateRange.end },
-      { excludedSources, excludeAgents, excludeNoSource },
+      { excludedSources, excludeAgents, excludeNoSource, excludeWealthEngine },
     ) as DashboardData;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payload, dateRange.start.getTime(), dateRange.end.getTime(), excludedSources.join('|'), excludeAgents, excludeNoSource]);
+  }, [payload, dateRange.start.getTime(), dateRange.end.getTime(), excludedSources.join('|'), excludeAgents, excludeNoSource, excludeWealthEngine]);
 
   // Report data status to parent
   useEffect(() => {
@@ -131,7 +133,7 @@ export default function OverviewTab({ dateRange, refreshTrigger, onDataStatus }:
             </div>
             <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">
               Total Leads
-              {dashboardData.activeFilters?.filteredOutCount && dashboardData.activeFilters.filteredOutCount > 0 && (
+              {(dashboardData.activeFilters?.filteredOutCount ?? 0) > 0 && (
                 <span className="ml-1 text-xs text-blue-500">(filtered)</span>
               )}
             </h3>
@@ -154,10 +156,10 @@ export default function OverviewTab({ dateRange, refreshTrigger, onDataStatus }:
                 <span className="font-semibold text-sm">{dashboardData.keyMetrics.trend.value}%</span>
               </div>
             )}
-            {dashboardData.activeFilters?.filteredOutCount && dashboardData.activeFilters.filteredOutCount > 0 && (
+            {(dashboardData.activeFilters?.filteredOutCount ?? 0) > 0 && (
               <div className="flex items-center gap-1 text-xs text-gray-500">
                 <Filter className="w-3 h-3" />
-                <span>{dashboardData.activeFilters.filteredOutCount} hidden</span>
+                <span>{dashboardData.activeFilters!.filteredOutCount} hidden</span>
               </div>
             )}
           </div>

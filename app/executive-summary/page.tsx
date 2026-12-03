@@ -44,6 +44,9 @@ import {
   formatCurrency,
   formatNumber,
   geographyInRange,
+  inRange,
+  isAgentContact,
+  isWealthEngineImport,
   leadSourcesInRange,
   marketingInRange,
   reservationSourcesInRange,
@@ -55,6 +58,7 @@ import {
   cohortQuality,
   currentRatingDistribution,
   QUALITY_RATINGS,
+  WEALTH_ENGINE_RATING,
 } from '@/lib/executive-summary';
 
 type Preset = 'all' | '7d' | '30d' | '90d' | 'ytd' | 'custom';
@@ -109,6 +113,8 @@ export default function ExecutiveSummaryPage() {
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
 
+  // Exclude bulk "Wealth Engine Import" contacts by default
+  const [excludeWealthEngine, setExcludeWealthEngine] = useState<boolean>(true);
   // "Reservations Over Time" chart filter — exclude cancelled reservations when true
   const [reservationsActiveOnly, setReservationsActiveOnly] = useState<boolean>(false);
   // Reservation Detail table — independent All / Active toggle
@@ -168,15 +174,22 @@ export default function ExecutiveSummaryPage() {
     ? new Date(data.meta.dataMaxDate).toISOString().split('T')[0]
     : '';
 
+  const wealthEngineInRangeCount = useMemo(() => {
+    if (!data || !range) return 0;
+    return data.contacts.filter(
+      (c) => inRange(c.createdAt, range) && !isAgentContact(c) && isWealthEngineImport(c),
+    ).length;
+  }, [data, range]);
+
   const aggregates = useMemo(() => {
     if (!data || !range) return null;
-    return summarize(data, range);
-  }, [data, range]);
+    return summarize(data, range, { excludeWealthEngine });
+  }, [data, range, excludeWealthEngine]);
 
   const leadSources = useMemo(() => {
     if (!data || !range) return [];
-    return leadSourcesInRange(data, range);
-  }, [data, range]);
+    return leadSourcesInRange(data, range, { excludeWealthEngine });
+  }, [data, range, excludeWealthEngine]);
 
   const reservations = useMemo(() => {
     if (!data || !range) return [];
@@ -195,34 +208,34 @@ export default function ExecutiveSummaryPage() {
 
   const geo = useMemo(() => {
     if (!data || !range) return { topCities: [], topStates: [] };
-    return geographyInRange(data, range);
-  }, [data, range]);
+    return geographyInRange(data, range, { excludeWealthEngine });
+  }, [data, range, excludeWealthEngine]);
 
   const marketing = useMemo(() => {
     if (!data || !range) return { utmSources: [], utmMediums: [], topCampaigns: [] };
-    return marketingInRange(data, range);
-  }, [data, range]);
+    return marketingInRange(data, range, { excludeWealthEngine });
+  }, [data, range, excludeWealthEngine]);
 
   // Lead quality aggregations — all derived from the same snapshot.
   const qualityBySrc = useMemo(() => {
     if (!data || !range) return { buckets: [], excluded: 0 };
-    return qualityBySource(data, range, { minN: sourceMinN });
-  }, [data, range, sourceMinN]);
+    return qualityBySource(data, range, { minN: sourceMinN, excludeWealthEngine });
+  }, [data, range, sourceMinN, excludeWealthEngine]);
 
   const qualityByCmp = useMemo(() => {
     if (!data || !range) return { buckets: [], excluded: 0 };
-    return qualityByCampaign(data, range, { minN: campaignMinN });
-  }, [data, range, campaignMinN]);
+    return qualityByCampaign(data, range, { minN: campaignMinN, excludeWealthEngine });
+  }, [data, range, campaignMinN, excludeWealthEngine]);
 
   const cohort = useMemo(() => {
     if (!data) return { rows: [], ratingsSeen: [] };
-    return cohortQuality(data);
-  }, [data]);
+    return cohortQuality(data, { excludeWealthEngine });
+  }, [data, excludeWealthEngine]);
 
   const ratingDist = useMemo(() => {
     if (!data) return [];
-    return currentRatingDistribution(data);
-  }, [data]);
+    return currentRatingDistribution(data, { excludeWealthEngine });
+  }, [data, excludeWealthEngine]);
 
   const ratingTimeSeries = useMemo(() => {
     if (!history) return null;
@@ -361,6 +374,29 @@ export default function ExecutiveSummaryPage() {
               {formatNumber(aggregates?.totalReservations || 0)} reservations
             </div>
           </div>
+          <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700/70 flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-gray-700 dark:text-gray-300">
+              <input
+                type="checkbox"
+                checked={excludeWealthEngine}
+                onChange={(e) => setExcludeWealthEngine(e.target.checked)}
+                className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              />
+              <span>Exclude &quot;Wealth Engine Import&quot; contacts</span>
+              {wealthEngineInRangeCount > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${
+                    excludeWealthEngine
+                      ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                      : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
+                  }`}
+                >
+                  {formatNumber(wealthEngineInRangeCount)}{' '}
+                  {excludeWealthEngine ? 'hidden' : 'included'}
+                </span>
+              )}
+            </label>
+          </div>
         </div>
 
         {/* Scorecards */}
@@ -428,7 +464,13 @@ export default function ExecutiveSummaryPage() {
         )}
 
         {/* Lead Growth Over Time */}
-        {range && <LeadGrowthChart data={data} range={range} />}
+        {range && (
+          <LeadGrowthChart
+            data={data}
+            range={range}
+            excludeWealthEngine={excludeWealthEngine}
+          />
+        )}
 
         {/* Lead Sources */}
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
@@ -485,7 +527,8 @@ export default function ExecutiveSummaryPage() {
               Lead Quality Snapshot
             </h3>
             <span className="text-xs text-gray-500 dark:text-gray-400">
-              (current ratings · all-time, agents excluded)
+              (current ratings · all-time, agents
+              {excludeWealthEngine ? ' & Wealth Engine Import' : ''} excluded)
             </span>
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
@@ -739,6 +782,7 @@ export default function ExecutiveSummaryPage() {
               'CB Global Luxury Agent',
               'Team',
               'Legal',
+              'Wealth Engine Import',
               'Unrated',
             ];
             const present = RATING_ORDER.filter((r) =>
@@ -840,6 +884,7 @@ export default function ExecutiveSummaryPage() {
             // Show buyer-relevant ratings only — exclude high-noise non-buyer
             // categories that would dominate the y-axis.
             const NOISE = new Set(['Agent', 'CB Global Luxury Agent', 'Team', 'Legal', 'Unrated']);
+            if (excludeWealthEngine) NOISE.add(WEALTH_ENGINE_RATING);
             const series = ratingTimeSeries.ratings.filter((r) => !NOISE.has(r));
             return (
               <ResponsiveContainer width="100%" height={320}>

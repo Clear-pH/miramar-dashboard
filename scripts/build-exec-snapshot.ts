@@ -49,6 +49,7 @@ const RATING_NAMES_BY_ID: Record<number, string> = {
   59364: 'Not A Buyer', 59733: 'Referral', 60092: 'Project Update Attendee',
   60402: 'Past Reservation Holder / Past Contract Holder', 60513: 'Groundbreaking Invitee',
   60954: 'Lead', 61168: 'Non Responsive', 61307: 'Do Not Disturb',
+  61981: 'Wealth Engine Import',
 };
 
 const AGENT_RATING_ID = 58246;
@@ -504,6 +505,8 @@ async function main() {
     reservationDetails.map((r: any) => r.contactId).filter(Boolean),
   );
 
+  const dynamicRatingColors: Record<string, string> = {};
+
   const compactContacts = dedupedContacts.map((contact: any) => {
     const cfValues = contact.custom_field_values || [];
     const fieldMap = new Map<string, any>();
@@ -519,12 +522,17 @@ async function main() {
         : 'No Source';
 
     const ratings = contact.ratings || [];
-    const projectRating = ratings.find((r: any) =>
-      Object.prototype.hasOwnProperty.call(RATING_NAMES_BY_ID, r.id),
-    );
+    const projectRating =
+      ratings.find((r: any) => r?.project_id === PROJECT_ID) ||
+      ratings.find((r: any) =>
+        Object.prototype.hasOwnProperty.call(RATING_NAMES_BY_ID, r?.id),
+      );
     const ratingName = projectRating
       ? projectRating.value || RATING_NAMES_BY_ID[projectRating.id] || 'Unrated'
       : 'Unrated';
+    if (projectRating?.color && ratingName !== 'Unrated') {
+      dynamicRatingColors[ratingName] = projectRating.color;
+    }
 
     const city = (contact.city || '').toString().trim() || null;
     const state =
@@ -587,6 +595,7 @@ async function main() {
       totalContacts: validContacts.length,
       totalReservations: reservationDetails.length,
       ratingPalette: {
+        ...dynamicRatingColors,
         New: '#C0D7B1', Agent: '#D3C9EC', Legal: '#FFDD90',
         Hot: '#C33A32', Warm: '#FFBBAA', Cold: '#C0E1F4',
         'Not Interested': '#DBDBDB', Team: '#e4a02c',
@@ -596,6 +605,7 @@ async function main() {
         Lead: '#9EC5AB', 'Non Responsive': '#B0A8B9', 'Do Not Disturb': '#6B4F4F',
         'Past Reservation Holder / Past Contract Holder': '#7FA7C9',
         'Project Update Attendee': '#F2C57C', 'Groundbreaking Invitee': '#C9A227',
+        'Wealth Engine Import': '#12d8b3',
         Unrated: '#999999',
       },
     },
