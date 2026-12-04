@@ -23,8 +23,11 @@ export default function LoginPage() {
   // which the server never sees — only this client component can consume them.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (new URLSearchParams(window.location.search).get("error") === "auth") {
+    const errorParam = new URLSearchParams(window.location.search).get("error");
+    if (errorParam === "auth") {
       setError("That sign-in link is invalid or expired. Request a new one.");
+    } else if (errorParam === "no_access") {
+      setError("This account doesn't have access to the Mira Mar dashboard.");
     }
     const hash = window.location.hash;
     if (!hash || !hash.includes("access_token")) return;

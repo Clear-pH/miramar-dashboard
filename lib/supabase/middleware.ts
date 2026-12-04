@@ -57,6 +57,39 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // The Supabase project is shared with the Gracewater dashboard (2026-12-04):
+  // its users live in the same auth pool but have no `profiles` row, only a
+  // `gracewater_members` row. A signed-in user without a profile is not a
+  // Mira Mar user: sign them out and refuse. Cron + login/logout stay open.
+  if (
+    user &&
+    !path.startsWith("/api/auth/") &&
+    !path.startsWith("/api/cron/") &&
+    !path.startsWith("/auth") &&
+    !path.startsWith("/_next")
+  ) {
+    const { data: member } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (!member) {
+      await supabase.auth.signOut();
+      const denied = path.startsWith("/api")
+        ? NextResponse.json({ error: "No access" }, { status: 403 })
+        : (() => {
+            const url = request.nextUrl.clone();
+            url.pathname = "/login";
+            url.search = "?error=no_access";
+            return NextResponse.redirect(url);
+          })();
+      // carry the cleared session cookies onto the response we return
+      supabaseResponse.cookies.getAll().forEach((c) => denied.cookies.set(c));
+      return denied;
+    }
+  }
+
   // Authenticated users at /login -> redirect to dashboard
   if (user && request.nextUrl.pathname.startsWith("/login")) {
     const url = request.nextUrl.clone();
